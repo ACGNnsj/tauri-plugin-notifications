@@ -90,6 +90,10 @@ fn notification_permission(
     }
 }
 
+fn is_absent_notification_error(code: windows::core::HRESULT) -> bool {
+    code == E_INVALIDARG
+}
+
 /// Resolve a user-supplied image string into a URI scheme Windows toast
 /// notifications can actually load.
 ///
@@ -1356,7 +1360,7 @@ impl<R: Runtime> Notifications<R> {
             } else {
                 history.RemoveGroupedTagWithId(&tag, &HSTRING::new(), &HSTRING::from(app_id))
             };
-            if let Err(e) = res {
+            if let Err(e) = res && !is_absent_notification_error(e.code()) {
                 log::error!("Failed to remove notification {id}: {e}");
             }
         }
@@ -1735,6 +1739,12 @@ mod tests {
                 .expect_err("operation must fail");
             assert!(error.to_string().contains("0x80004005"));
         }
+    }
+
+    #[test]
+    fn remove_active_treats_absent_notification_as_benign() {
+        assert!(is_absent_notification_error(E_INVALIDARG));
+        assert!(!is_absent_notification_error(E_FAIL));
     }
 
     #[test]
